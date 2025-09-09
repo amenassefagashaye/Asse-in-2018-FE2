@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bingo Game — AMEN-GOGS</title>
+  <style>
+    body {
+      font-family: 'Times New Roman', Times, serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: #f0f0f0;
+    }
+    .game-container {
+      text-align: center;
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0px 0px 20px rgba(0,0,0,0.2);
+    }
+    input {
+      padding: 10px;
+      margin-bottom: 10px;
+      width: 80%;
+    }
+    button {
+      padding: 10px 20px;
+      cursor: pointer;
+      background-color: #ff4d4d;
+      border: none;
+      color: white;
+      font-weight: bold;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>Welcome to Bingo Game</h1>
+    <input type="text" id="playerNameInput" placeholder="Enter your name">
+    <button id="startGameButton">Start Game</button>
+  </div>
+
+  <script type="module">
+    // ----------------- Firebase Setup -----------------
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-app.js";
+    import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD4Gkbs0URXEK-ms4cPK-gR5aa1-JHIH-s",
+      authDomain: "assefa-s-bingo.firebaseapp.com",
+      projectId: "assefa-s-bingo",
+      storageBucket: "assefa-s-bingo.firebasestorage.app",
+      messagingSenderId: "598909551608",
+      appId: "1:598909551608:web:636eba723f4e2536b60c0d",
+      measurementId: "G-RVZT4RS8BT"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // ----------------- Player Registration -----------------
+    function generatePlayerId() {
+      return 'player-' + Math.floor(Math.random() * 1000000);
+    }
+
+    async function registerPlayer(name) {
+      const playerId = generatePlayerId();
+
+      // Send to Firebase
+      try {
+        await addDoc(collection(db, "Players"), {
+          playerId: playerId,
+          name: name,
+          score: 0,
+          timestamp: new Date()
+        });
+        console.log("Player registered in Firebase:", playerId);
+      } catch (e) {
+        console.error("Error adding player to Firebase:", e);
+      }
+
+      // Send to backend (Vercel)
+      fetch("https://vercel.com/assefa-gashayes-projects/asse-in-2018-5pa1/7DnrvmgfyB8fF3a4Ef9unwKeb4FD", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: playerId, name: name, score: 0 })
+      })
+      .then(res => res.json())
+      .then(data => console.log("Player registered in backend:", data))
+      .catch(err => console.error("Backend error:", err));
+    }
+
+    // ----------------- Button Event -----------------
+    document.getElementById("startGameButton").addEventListener("click", () => {
+      const playerName = document.getElementById("playerNameInput").value || "Guest";
+      registerPlayer(playerName);
+    });
+  </script>
+</body>
+</html>
