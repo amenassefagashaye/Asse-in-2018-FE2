@@ -1,103 +1,214 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bingo Game — AMEN-GOGS</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bingo Game — Player</title>
   <style>
-    body {
-      font-family: 'Times New Roman', Times, serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      background: #f0f0f0;
-    }
-    .game-container {
-      text-align: center;
-      background: white;
-      padding: 40px;
-      border-radius: 12px;
-      box-shadow: 0px 0px 20px rgba(0,0,0,0.2);
-    }
-    input {
-      padding: 10px;
-      margin-bottom: 10px;
-      width: 80%;
-    }
-    button {
-      padding: 10px 20px;
-      cursor: pointer;
-      background-color: #ff4d4d;
-      border: none;
-      color: white;
-      font-weight: bold;
-      border-radius: 8px;
-    }
+    body{margin:0;padding:0;min-height:100vh;font-family:'Times New Roman',Times,serif;background:blue;color:white;display:flex;justify-content:center;align-items:center;flex-direction:column;}
+    .container{background:blue;border-radius:15px;padding:20px;width:100%;max-width:600px;min-height:67vh;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;}
+    .page{display:none;flex-grow:1;text-align:center}.active{display:block}
+    form,.summary-form{display:flex;flex-direction:column;gap:10px}
+    input,select,button{padding:10px;border:2px solid black;border-radius:4px;font-size:1.1em}
+    button{background:white;color:blue;font-weight:bold;cursor:pointer;transition:.3s}
+    button:hover{background:gold;transform:scale(1.05)}
+    .column-labels,.bingo-board{display:grid;grid-template-columns:repeat(5,1fr);margin:10px 0;gap:5px;border-radius:10px;padding:5px;background:blue}
+    .column-labels div,.bingo-board div{background:white;color:black;text-align:center;padding:10px;font-weight:bold;border:2px solid black;border-radius:5px;font-size:1.2em;user-select:none}
+    .bingo-board div.active,.bingo-board div.free{background:red;color:white}
+    .bingo-board div.free{font-size:1.4em}
+    .bingo-board div.win{background:green;color:white}
+    .controls{display:flex;gap:10px;margin:10px 0;justify-content:center;flex-wrap:wrap}
+    #calledNumber{margin-top:15px;text-align:center;font-size:1.5em;font-weight:bold;background:yellow;color:black;border-radius:10px;width:100%;height:45px;line-height:40px;border:2px solid black}
+    .notice{background:#fff;color:#000;padding:8px;border-radius:6px;font-weight:bold}
+    @media(max-width:600px){body{padding:10px}.container{padding:15px}input,select,button{font-size:1em;padding:8px}.bingo-board div{font-size:1em}.controls button{font-size:1em;min-width:80px}.bingo-board{gap:3px}}
   </style>
 </head>
 <body>
-  <div class="game-container">
-    <h1>Welcome to Bingo Game</h1>
-    <input type="text" id="playerNameInput" placeholder="Enter your name">
-    <button id="startGameButton">Start Game</button>
+  <div class="container">
+    <!-- Welcome Page -->
+    <div class="page active" id="page0">
+      <h1>Assefa Gashaye's Bingo Game</h1>
+      <p class="notice">Enter the Registration ID provided by the admin to play. Max 4 rounds per player.</p>
+      <button onclick="showPage(1)">▶️ Enter Registration</button>
+    </div>
+
+    <!-- Registration Page -->
+    <div class="page" id="page1">
+      <form onsubmit="event.preventDefault(); startGame();">
+        <label>Registration ID (from admin)</label>
+        <input type="text" id="regId" placeholder="e.g. ABC1234" required>
+        <label>Name</label>
+        <input type="text" id="playerName" placeholder="Enter your name" required>
+        <label>Phone</label>
+        <input type="text" id="playerPhone" placeholder="Enter your phone number" required>
+        <button type="submit">▶️ Start Game</button>
+      </form>
+      <p id="regStatus"></p>
+    </div>
+
+    <!-- Bingo Board Page -->
+    <div class="page" id="page2">
+      <div class="column-labels"><div>B</div><div>I</div><div>N</div><div>G</div><div>O</div></div>
+      <div class="bingo-board" id="bingoBoard"></div>
+      <div class="controls">
+        <button onclick="prevPage()">🔙 Back</button>
+        <button id="activeBtn">👥 Active: 0</button>
+        <button onclick="goToSummary()">➡️ Next</button>
+      </div>
+      <div id="calledNumber">Waiting for admin to call numbers...</div>
+    </div>
+
+    <!-- Summary / Withdraw Page -->
+    <div class="page" id="page3">
+      <div class="summary-form">
+        <input type="text" id="summaryName" readonly>
+        <label>Current Winnings (ETB)</label>
+        <input type="text" id="currentETB" readonly>
+        <label>Total ETB</label>
+        <input type="text" id="totalETB" readonly>
+        <label>CBE Account #</label>
+        <input type="text" id="cbeAccount" value="1000247293281">
+        <label>Withdraw Amount</label>
+        <input type="number" id="withdrawAmount" readonly>
+      </div>
+      <div class="controls">
+        <button onclick="showPage(2)">🔙 Back</button>
+        <button id="showWonBtn" onclick="calculateWon()">💰 Show Won</button>
+        <button id="withdrawBtn" onclick="submitResult()" disabled>✅ Withdraw</button>
+      </div>
+    </div>
   </div>
 
-  <script type="module">
-    // ----------------- Firebase Setup -----------------
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-app.js";
-    import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js";
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    const BACKEND = "https://asse-in-2018.vercel.app";
+    const socket = io(BACKEND);
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyD4Gkbs0URXEK-ms4cPK-gR5aa1-JHIH-s",
-      authDomain: "assefa-s-bingo.firebaseapp.com",
-      projectId: "assefa-s-bingo",
-      storageBucket: "assefa-s-bingo.firebasestorage.app",
-      messagingSenderId: "598909551608",
-      appId: "1:598909551608:web:636eba723f4e2536b60c0d",
-      measurementId: "G-RVZT4RS8BT"
-    };
+    let bingoBoard=[], winner=false, activeParticipants=0, currentWinnings=0, totalETB=0;
+    let myRegistration=null, roundsLeft=0;
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-
-    // ----------------- Player Registration -----------------
-    function generatePlayerId() {
-      return 'player-' + Math.floor(Math.random() * 1000000);
+    function showPage(n){
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.getElementById('page'+n).classList.add('active');
     }
 
-    async function registerPlayer(name) {
-      const playerId = generatePlayerId();
+    async function startGame(){
+      const regId=document.getElementById('regId').value.trim();
+      const name=document.getElementById('playerName').value.trim();
+      const phone=document.getElementById('playerPhone').value.trim();
 
-      // Send to Firebase
-      try {
-        await addDoc(collection(db, "Players"), {
-          playerId: playerId,
-          name: name,
-          score: 0,
-          timestamp: new Date()
+      if(!regId || !name || !phone) { alert('Fill all fields'); return; }
+
+      try{
+        const res = await fetch(BACKEND + '/api/validate', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({ regId, name, phone })
         });
-        console.log("Player registered in Firebase:", playerId);
-      } catch (e) {
-        console.error("Error adding player to Firebase:", e);
-      }
+        const data = await res.json();
+        if(!data.ok){
+          document.getElementById('regStatus').textContent = 'Registration not valid: ' + (data.error || 'invalid');
+          return;
+        }
+        myRegistration = data.registration;
+        roundsLeft = data.registration.roundsLeft;
+        if(roundsLeft <= 0){
+          alert('❌ You have used all 4 rounds.');
+          return;
+        }
 
-      // Send to backend (Vercel)
-      fetch("https://vercel.com/assefa-gashayes-projects/asse-in-2018-5pa1/7DnrvmgfyB8fF3a4Ef9unwKeb4FD", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: playerId, name: name, score: 0 })
-      })
-      .then(res => res.json())
-      .then(data => console.log("Player registered in backend:", data))
-      .catch(err => console.error("Backend error:", err));
+        showPage(2);
+        generateBoard();
+        activeParticipants++;
+        document.getElementById('activeBtn').textContent=`👥 Active: ${activeParticipants}`;
+
+      }catch(e){
+        document.getElementById('regStatus').textContent = 'Network error';
+      }
     }
 
-    // ----------------- Button Event -----------------
-    document.getElementById("startGameButton").addEventListener("click", () => {
-      const playerName = document.getElementById("playerNameInput").value || "Guest";
-      registerPlayer(playerName);
+    function prevPage(){ showPage(1); }
+    function goToSummary(){ showPage(3); fillSummary(); }
+
+    function fillSummary(){
+      document.getElementById('summaryName').value=myRegistration.name;
+      document.getElementById('currentETB').value=currentWinnings;
+      document.getElementById('totalETB').value=totalETB;
+      document.getElementById('withdrawAmount').value="";
+    }
+
+    function generateBoard(){
+      const board=document.getElementById('bingoBoard'); board.innerHTML=''; bingoBoard=[];
+      const r={B:[1,15],I:[16,30],N:[31,45],G:[46,60],O:[61,75]},cols=['B','I','N','G','O'];
+      for(let c=0;c<5;c++){
+        let nums=[]; const [min,max]=r[cols[c]];
+        while(nums.length<5){ let n=Math.floor(Math.random()*(max-min+1))+min; if(!nums.includes(n)) nums.push(n); }
+        for(let row=0;row<5;row++){
+          const cell=document.createElement('div');
+          if(row===2&&c===2){ cell.textContent='❤️'; cell.classList.add('free','active'); }
+          else cell.textContent=nums[row];
+          cell.addEventListener('click',()=>{cell.classList.toggle('active');checkWin();});
+          board.appendChild(cell); bingoBoard.push(cell);
+        }
+      }
+    }
+
+    function checkWin(){
+      const s=5,b2D=[]; for(let i=0;i<s;i++) b2D[i]=bingoBoard.slice(i*s,i*s+s);
+      for(let r=0;r<s;r++) if(b2D[r].every(c=>c.classList.contains('active'))) return win(b2D[r]);
+      for(let c=0;c<s;c++) if(b2D.every(r=>r[c].classList.contains('active'))) return win(b2D.map(r=>r[c]));
+      let d1=[],d2=[]; for(let i=0;i<s;i++){ d1.push(b2D[i][i]); d2.push(b2D[i][s-1-i]); }
+      if(d1.every(c=>c.classList.contains('active'))) return win(d1);
+      if(d2.every(c=>c.classList.contains('active'))) return win(d2);
+    }
+
+    function win(cells){
+      if(winner) return;
+      cells.forEach(c=>c.classList.add('win'));
+      winner=true;
+      roundsLeft--;
+      const payload={ player: myRegistration.name, regId: myRegistration.id, board: myRegistration.board };
+      fetch(BACKEND+'/api/win',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).catch(()=>{});
+      socket.emit('bingoWin', payload);
+      alert("🎉 Bingo! 🎉 You won this round!");
+    }
+
+    function calculateWon(){
+      if(!winner){ alert("⚠️ You need to win first!"); return; }
+      currentWinnings = 1 * 100; // Example: 1 round won, 100 ETB per round; you can fetch exact from backend
+      document.getElementById('currentETB').value=currentWinnings;
+      totalETB += currentWinnings;
+      document.getElementById('totalETB').value=totalETB;
+      document.getElementById('withdrawBtn').disabled=false;
+      alert('💰 Won Amount: ' + currentWinnings + ' ETB');
+    }
+
+    function submitResult(){
+      const w = +document.getElementById('withdrawAmount').value;
+      if(w<=0 || w>totalETB){ alert('❌ Invalid withdraw amount'); return; }
+      totalETB -= w;
+      document.getElementById('totalETB').value=totalETB;
+      fetch(BACKEND+'/api/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ player: myRegistration.name, regId: myRegistration.id, amount:w })}).catch(()=>{});
+      alert('✅ Withdraw request for ' + w + ' ETB submitted!');
+      winner=false; currentWinnings=0; document.getElementById('withdrawBtn').disabled=true; document.getElementById('currentETB').value=0; document.getElementById('withdrawAmount').value="";
+    }
+
+    socket.on('numberDrawn', data=>{
+      if(data && data.number){
+        document.getElementById('calledNumber').textContent='Number called: '+data.number;
+        Array.from(document.querySelectorAll('#bingoBoard div')).forEach(d=>{
+          if(d.textContent==data.number){ d.classList.add('active'); checkWin(); }
+        });
+      }
+      if(data && data.reset){
+        document.getElementById('calledNumber').textContent='New round started';
+        generateBoard();
+        winner=false;
+      }
     });
+
+    socket.on('newRegistration', d=>console.log('new reg',d));
+    socket.on('bingoWinBroadcast', d=>console.log('win',d));
   </script>
 </body>
 </html>
